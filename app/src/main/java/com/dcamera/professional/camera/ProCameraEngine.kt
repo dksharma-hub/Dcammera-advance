@@ -4,7 +4,6 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.params.MeteringRectangle
 import android.util.Range
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -32,6 +31,37 @@ data class ProCameraCapabilities(
 ) {
     val supportsManualFocus: Boolean get() = minimumFocusDistanceDiopters > 0f
     val supportsWhiteBalancePresets: Boolean get() = awbModes.isNotEmpty()
+}
+
+data class ExposureBracketFrame(val iso: Int, val exposureTimeNs: Long, val evOffset: Float)
+
+/** Values for a sequential 3/5-frame exposure bracket. Each frame must be
+ * applied and captured in sequence by the caller; this does not claim to be
+ * a single atomic Camera2 burst. */
+object ExposureBracketing {
+    fun create(
+        capabilities: ProCameraCapabilities,
+        baseIso: Int,
+        baseExposureTimeNs: Long,
+        evOffsets: List<Float> = listOf(-2f, 0f, 2f)
+    ): List<ExposureBracketFrame> {
+        require(capabilities.supportsManualSensor) { "Exposure bracketing requires manual sensor support." }
+        require(evOffsets.size in 3..5) { "Choose three to five bracket frames." }
+        require(evOffsets.all { it.isFinite() } && evOffsets.distinct().size == evOffsets.size) {
+            "EV offsets must be finite and unique."
+        }
+        val isoRange = requireNotNull(capabilities.isoRange)
+        val timeRange = requireNotNull(capabilities.exposureTimeRangeNs)
+        require(baseIso in isoRange && baseExposureTimeNs in timeRange) { "Base exposure is outside the camera range." }
+
+        return evOffsets.map { ev ->
+            // Keep ISO fixed and vary shutter time to preserve consistent noise characteristics.
+            val scaled = (baseExposureTimeNs.toDouble() * Math.pow(2.0, ev.toDouble()))
+                .coerceIn(timeRange.lower.toDouble(), timeRange.upper.toDouble())
+                .toLong()
+            ExposureBracketFrame(baseIso, scaled, ev)
+        }
+    }
 }
 
 object ProCameraEngine {
@@ -80,7 +110,7 @@ object ProCameraEngine {
         Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(options)
     }
 
-    fun restoreAutoExposure(camera: Camera) {
+    fun applyBracketFrame(camera: Camera, capabilities: ProCameraCapabilities, frame: ExposureBracketFrame) =\n        applyManualExposure(camera, capabilities, frame.iso, frame.exposureTimeNs)\n\n    fun restoreAutoExposure(camera: Camera) {
         val options = CaptureRequestOptions.Builder()
             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON)
             .build()
