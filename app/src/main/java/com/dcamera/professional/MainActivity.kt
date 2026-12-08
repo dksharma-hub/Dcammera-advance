@@ -140,6 +140,8 @@ private fun CameraScreen(cameraPermission: Boolean, audioPermission: Boolean, re
     var showGrid by remember { mutableStateOf(true) }
     var showExposure by remember { mutableStateOf(false) }
     var exposureIndex by remember { mutableIntStateOf(0) }
+    var proEngine by remember { mutableStateOf<ProCameraEngine?>(null) }
+    var proCaps by remember { mutableStateOf<ProCameraCapabilities?>(null) }
 
     fun applyZoom(value: Float) {
         val limit = minOf(maxZoom, 30f).coerceAtLeast(1f)
@@ -162,6 +164,8 @@ private fun CameraScreen(cameraPermission: Boolean, audioPermission: Boolean, re
                 imageCapture = capture
                 videoCapture = video
                 camera = bound
+                proEngine = ProCameraEngine(bound)
+                proCaps = proEngine?.capabilities()
                 maxZoom = minOf(bound.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f, 30f).coerceAtLeast(1f)
                 applyZoom(zoom.coerceAtMost(maxZoom))
                 exposureIndex = bound.cameraInfo.exposureState.exposureCompensationIndex
