@@ -110,7 +110,10 @@ object ProCameraEngine {
         Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(options)
     }
 
-    fun applyBracketFrame(camera: Camera, capabilities: ProCameraCapabilities, frame: ExposureBracketFrame) =\n        applyManualExposure(camera, capabilities, frame.iso, frame.exposureTimeNs)\n\n    fun restoreAutoExposure(camera: Camera) {
+    fun applyBracketFrame(camera: Camera, capabilities: ProCameraCapabilities, frame: ExposureBracketFrame) =
+        applyManualExposure(camera, capabilities, frame.iso, frame.exposureTimeNs)
+
+    fun restoreAutoExposure(camera: Camera) {
         val options = CaptureRequestOptions.Builder()
             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON)
             .build()
